@@ -325,3 +325,44 @@ def test_a_rejected_body_keeps_the_published_blackout_state(
     assert record["etag"] == '"new"'
     assert record["blacked_out"] is True
     assert cam._conditional_headers()["If-None-Match"] == '"new"'
+
+
+def cam_with_logo(new_logo):
+    return HttpWebcam(name="tm", url="https://example.com/tm.jpg", new_logo=new_logo)
+
+
+@pytest.mark.parametrize("recorded", [None, False, True])
+def test_a_logo_switch_forces_a_fresh_fetch(monkeypatch, validators_in_tmp, recorded):
+    """A record without the key is of a frame carrying the previous logo."""
+    monkeypatch.setattr(
+        http_webcam_module.requests,
+        "get",
+        fake_get(FakeResponse(headers={"ETag": "a"})),
+    )
+    publish(cam_with_logo(bool(recorded)), monkeypatch)
+    if recorded is None:
+        path = validators_in_tmp / "gnpc-http-tm.json"
+        record = json.loads(path.read_text())
+        del record["new_logo"]
+        path.write_text(json.dumps(record))
+
+    published = bool(recorded)
+    assert cam_with_logo(published)._conditional_headers() == {"If-None-Match": "a"}
+    assert cam_with_logo(not published)._conditional_headers() == {}
+
+
+def test_a_rejected_body_keeps_the_published_logo(monkeypatch, validators_in_tmp):
+    monkeypatch.setattr(
+        http_webcam_module.requests,
+        "get",
+        fake_get(
+            [
+                FakeResponse(headers={"ETag": "good"}),
+                FakeResponse(content=b"", headers={"ETag": "bad"}),
+            ]
+        ),
+    )
+    publish(cam_with_logo(False), monkeypatch)
+    publish(cam_with_logo(True), monkeypatch)
+    # glacier.org still shows the old logo, so the next round must fetch again.
+    assert cam_with_logo(True)._conditional_headers() == {}

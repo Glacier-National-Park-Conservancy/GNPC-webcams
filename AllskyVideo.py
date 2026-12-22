@@ -35,7 +35,14 @@ class AllskyVideo(Webcam):
     """
 
     def __init__(
-        self, name, file_name_on_server, logo_place, logo_size, username, password
+        self,
+        name,
+        file_name_on_server,
+        logo_place,
+        logo_size,
+        username,
+        password,
+        logo_img="overlays/logo-shaded-video.png",
     ):
         self.name = name
         self.file_buffer = io.BytesIO()
@@ -45,6 +52,8 @@ class AllskyVideo(Webcam):
         self.file_name_on_server = file_name_on_server
         self.logo_place = logo_place
         self.logo_size = logo_size
+        # Drawn at its native size, which has to match logo_size.
+        self.logo_img = logo_img
         self.username = username
         self.password = password
 
@@ -198,7 +207,7 @@ class AllskyVideo(Webcam):
         """
         Apply logo overlay to the downloaded video using FFmpeg.
 
-        Uses FFmpeg to overlay the logo-shaded-video.png onto the raw video
+        Uses FFmpeg to overlay the logo image onto the raw video
         at the configured position and saves the result to disk.
         Only processes if self.available is True.
         """
@@ -218,7 +227,7 @@ class AllskyVideo(Webcam):
 
         # Set up the input and output streams
         input_stream = ffmpeg.input(self.raw_video_path)
-        logo_stream = ffmpeg.input(resolve_path("overlays/logo-shaded-video.png"))
+        logo_stream = ffmpeg.input(resolve_path(self.logo_img))
         output_stream = ffmpeg.output(
             input_stream.overlay(
                 logo_stream, x=self.logo_place[0], y=self.logo_place[1]

@@ -88,6 +88,34 @@ class AirQualityConfig:
     timeout: int = 10
 
 
+# The January 2027 logo, switched on by `new_logo` in webcams.yaml. It is taller
+# and narrower than the current one, so each placement gets a box of its shape.
+CURRENT_LOGO_IMG = "overlays/logo-shaded.png"
+CURRENT_LOGO_WIDTH = 612  # on a 1920x1080 frame
+NEW_LOGO_IMG = "overlays/logo-2027-shaded.png"
+NEW_LOGO_SIZE = (492, 172)  # on a 1920x1080 frame
+
+
+def with_new_logo(overlay):
+    """The overlay config with the new logo in place of the current one.
+
+    The new box keeps the left and bottom edges of the old one and scales with
+    it. Anything that isn't the current logo is returned as is.
+    """
+    if not isinstance(overlay, LogoConfig) or overlay.img != CURRENT_LOGO_IMG:
+        return overlay
+    x, y = overlay.place
+    width, height = overlay.size
+    scale = width / CURRENT_LOGO_WIDTH
+    new_width, new_height = (round(side * scale) for side in NEW_LOGO_SIZE)
+    return replace(
+        overlay,
+        img=NEW_LOGO_IMG,
+        place=(x, y + height - new_height),
+        size=(new_width, new_height),
+    )
+
+
 OverlayConfig = Union[LogoConfig, AirQualityConfig]
 
 
@@ -123,6 +151,8 @@ class WebcamConfig:
     status_note: Optional[str] = None
     # Last Mountain Time day the note applies; None keeps it until removed.
     status_note_until: Optional[date] = None
+    # Set for every camera from the top-level `new_logo` switch.
+    new_logo: bool = False
 
     def __post_init__(self):
         if bool(self.file_name_on_server) == bool(self.url):
@@ -147,6 +177,8 @@ class AllskyVideoConfig:
     valley: Optional[str] = None
     status_note: Optional[str] = None
     status_note_until: Optional[date] = None
+    # Set from the top-level `new_logo` switch.
+    new_logo: bool = False
 
     def __post_init__(self):
         if self.status_note_until is not None:
@@ -200,6 +232,10 @@ def load_config(config_file: str = "webcams.yaml") -> AppConfig:
         logger.error(f"Error parsing YAML configuration: {e}")
         raise
 
+    new_logo = data.get("new_logo", False)
+    if type(new_logo) is not bool:
+        raise ValueError(f"new_logo must be true or false, not {new_logo!r}")
+
     # Parse webcams
     webcams = []
     for webcam_data in data.get("webcams", []):
@@ -213,6 +249,13 @@ def load_config(config_file: str = "webcams.yaml") -> AppConfig:
                 )
             else:
                 logo_placements.append(parse_overlay(placement))
+        if new_logo:
+            logo_placements = [
+                [with_new_logo(overlay) for overlay in placement]
+                if isinstance(placement, list)
+                else with_new_logo(placement)
+                for placement in logo_placements
+            ]
 
         webcam = WebcamConfig(
             name=webcam_data["name"],
@@ -225,13 +268,14 @@ def load_config(config_file: str = "webcams.yaml") -> AppConfig:
             blackout_dates=webcam_data.get("blackout_dates", []),
             status_note=webcam_data.get("status_note"),
             status_note_until=webcam_data.get("status_note_until"),
+            new_logo=new_logo,
         )
         webcams.append(webcam)
 
     # Parse allsky videos
     allsky_videos = []
     for video_data in data.get("allsky_videos", []):
-        video = AllskyVideoConfig(**video_data)
+        video = AllskyVideoConfig(**video_data, new_logo=new_logo)
         allsky_videos.append(video)
 
     config = AppConfig(webcams=webcams, allsky_videos=allsky_videos)
@@ -357,6 +401,7 @@ def create_webcam_from_config(webcam_config: WebcamConfig):
             logo_placements=logo_placements,
             blackout=webcam_config.blackout,
             blackout_dates=webcam_config.blackout_dates,
+            new_logo=webcam_config.new_logo,
         )
 
     return Webcam(
@@ -371,11 +416,18 @@ def create_webcam_from_config(webcam_config: WebcamConfig):
 def create_allsky_video_from_config(video_config: AllskyVideoConfig):
     """Create an AllskyVideo object from configuration."""
 
+    placement = LogoConfig(video_config.logo_place, video_config.logo_size)
+    logo_img = "overlays/logo-shaded-video.png"
+    if video_config.new_logo:
+        placement = with_new_logo(placement)
+        logo_img = "overlays/logo-2027-shaded-video.png"
+
     return AllskyVideo(
         name=video_config.name,
         file_name_on_server=video_config.file_name_on_server,
-        logo_place=video_config.logo_place,
-        logo_size=video_config.logo_size,
+        logo_place=placement.place,
+        logo_size=placement.size,
         username=os.getenv("ftp_get_user"),
         password=os.getenv("ftp_get_pwd"),
+        logo_img=logo_img,
     )

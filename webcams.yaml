@@ -19,6 +19,11 @@
 #     status_note: Camera offline for winter maintenance; NPS is aware
 #     status_note_until: 2026-11-15
 
+# The logo switch: `true` puts the January 2027 logo on every camera and the
+# overnight video, `false` the previous one. Logo placements below are written
+# for the previous logo; the new one takes the same bottom-left corner.
+new_logo: false
+
 # Display names and grouping for anything that lists the cameras (the comms-tools
 # Webcams page). Every camera's `title` matches its heading on glacier.org/webcams
 # and its `valley` is one of these, listed in the order the site shows them.
