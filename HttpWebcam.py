@@ -42,7 +42,8 @@ class HttpWebcam(Webcam):
     The record also says whether the published frame was blacked out. When
     that no longer matches the camera's blackout state, the fetch is made
     unconditional, so turning a blackout on or off is published on the next
-    round rather than whenever the source next changes.
+    round rather than whenever the source next changes. The logo switch
+    (`new_logo`) is recorded and compared the same way.
     """
 
     def __init__(
@@ -53,6 +54,7 @@ class HttpWebcam(Webcam):
         blackout=False,
         blackout_dates=(),
         timeout=20,
+        new_logo=False,
     ):
         super().__init__(
             name,
@@ -63,6 +65,7 @@ class HttpWebcam(Webcam):
         )
         self.url = url
         self.timeout = timeout
+        self.new_logo = new_logo
         # Validators of the frame currently in file_buffer, promoted to the
         # on-disk record once that frame has been uploaded.
         self._pending_validators = None
@@ -109,10 +112,14 @@ class HttpWebcam(Webcam):
                     "image; keeping the published frame until the source changes"
                 )
                 # Nothing new reaches glacier.org, so the published frame's
-                # blackout state carries over.
+                # blackout state and logo carry over.
                 previous = self._read_validators() or {}
                 self._write_validators(
-                    {**validators, "blacked_out": previous.get("blacked_out", False)}
+                    {
+                        **validators,
+                        "blacked_out": previous.get("blacked_out", False),
+                        "new_logo": previous.get("new_logo", False),
+                    }
                 )
                 self.source_unchanged = True
                 return
@@ -149,7 +156,11 @@ class HttpWebcam(Webcam):
         super().upload_image(max_retries=max_retries, retry_delay=retry_delay)
         if self._pending_validators and not self.source_unchanged:
             self._write_validators(
-                {**self._pending_validators, "blacked_out": self._blacked_out}
+                {
+                    **self._pending_validators,
+                    "blacked_out": self._blacked_out,
+                    "new_logo": self.new_logo,
+                }
             )
 
     # -- conditional-request bookkeeping -------------------------------------
@@ -179,6 +190,9 @@ class HttpWebcam(Webcam):
         if validators.get("blacked_out", False) != self._blackout_active():
             # glacier.org shows the frame with the other blackout state; a 304
             # would leave it there until the source changes.
+            return {}
+        if validators.get("new_logo", False) != self.new_logo:
+            # Likewise for a frame carrying the other logo.
             return {}
         headers = {}
         if validators.get("etag"):

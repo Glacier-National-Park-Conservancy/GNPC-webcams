@@ -86,6 +86,12 @@ Overlays draw on a decoded image and hand it to the next overlay in the group; t
 
 A placement list may not mix bare overlays with nested groups — if any placement is a group, wrap them all, as `mg` and `smv` do.
 
+### Switching to the 2027 logo
+
+`new_logo` near the top of `webcams.yaml` picks the logo for every camera and the overnight video. To switch, change it to `true` and push to `main`; the deploy puts it on the Pi, and the cameras republish on the next run. Set it back to `false` to undo.
+
+Placements stay written for the previous logo. The new one is taller and narrower (492×172 on a 1080p frame, against 612×137), so `with_new_logo` in `config.py` works out its box from each placement, keeping the left and bottom edges and scaling with the frame.
+
 ### Why the NPS feeds put the logo at x=185
 
 The `subname: nps` variants exist because nps.gov displays our frames cropped. Its webcam index uses `object-fit: cover` in a box of roughly 1.43:1, so a 16:9 frame loses the difference off both sides: 189 px per side at the widest layout, growing to about 205 px on a narrow phone. The logo starts at 185 so its shading still runs to the visible edge at every width — shading hidden under the crop costs nothing, whereas a gap between the crop edge and the logo is immediately obvious.

@@ -60,6 +60,7 @@ uv run pytest
 
 - Environment variables managed via `.env` files
 - Logo variants: `logo.png`, `logo-shaded.png`, `logo-shaded-video.png`
+- `new_logo` in `webcams.yaml` switches every feed to the 2027 logo (`logo-2027-shaded*.png`), planned for 2027-01-04. Placements stay written for the previous logo; `config.with_new_logo` derives the new box from them. `HttpWebcam` records which logo it published, so a switch bypasses the 304 skip
 - Multiple logo placements per image for different website contexts
 - A placement list is either all bare overlays or all groups — `Webcam.__init__` decides from the first entry, so mixing the two forms silently breaks the rest
 - `status_note` (optional `status_note_until`, a Mountain Time date) marks a camera's known issue: `StatusNoteFilter` appends `[known issue: ...]` to its WARNING+ records, matched by thread name. That means `main()`'s camera threads must keep `name=cam.name`. When reviewing logs, a tagged line is already known; don't try to fix it
