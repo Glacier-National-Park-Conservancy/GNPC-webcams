@@ -88,7 +88,7 @@ A placement list may not mix bare overlays with nested groups — if any placeme
 
 ### Switching to the 2027 logo
 
-`new_logo` near the top of `webcams.yaml` picks the logo for every camera and the overnight video. To switch, change it to `true` and push to `main`; the deploy puts it on the Pi, and the cameras republish on the next run. Set it back to `false` to undo.
+`new_logo` near the top of `webcams.yaml` picks the logo for every camera and the overnight video. It takes `true`, `false`, or a Mountain Time date and time such as `2027-01-04 08:00:00`, when the Pi switches to the new logo by itself on its next run. To switch sooner set it to `true`, to undo or call it off set it to `false`, and push to `main`; the deploy puts the change on the Pi.
 
 Placements stay written for the previous logo. The new one is taller and narrower (492×172 on a 1080p frame, against 612×137), so `with_new_logo` in `config.py` works out its box from each placement, keeping the left and bottom edges and scaling with the frame.
 

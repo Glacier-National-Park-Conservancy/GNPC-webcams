@@ -20,9 +20,11 @@
 #     status_note_until: 2026-11-15
 
 # The logo switch: `true` puts the January 2027 logo on every camera and the
-# overnight video, `false` the previous one. Logo placements below are written
-# for the previous logo; the new one takes the same bottom-left corner.
-new_logo: false
+# overnight video, `false` the previous one, and a Mountain Time date and time
+# switches to the new one by itself on the first run after it. Logo placements
+# below are written for the previous logo; the new one takes the same
+# bottom-left corner.
+new_logo: 2027-01-04 08:00:00
 
 # Display names and grouping for anything that lists the cameras (the comms-tools
 # Webcams page). Every camera's `title` matches its heading on glacier.org/webcams

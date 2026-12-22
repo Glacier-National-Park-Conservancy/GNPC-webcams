@@ -1,5 +1,7 @@
 """The `new_logo` switch in webcams.yaml: both settings, on every camera."""
 
+from datetime import datetime
+
 import pytest
 import yaml
 from PIL import Image
@@ -14,15 +16,16 @@ from config import (
 )
 from HttpWebcam import HttpWebcam
 from paths import resolve_path
+from Webcam import MOUNTAIN_TIME
 
 
-def config_with(tmp_path, new_logo):
+def config_with(tmp_path, new_logo, now=None):
     with open(resolve_path("webcams.yaml")) as f:
         data = yaml.safe_load(f)
     data["new_logo"] = new_logo
     path = tmp_path / "webcams.yaml"
     path.write_text(yaml.safe_dump(data))
-    return load_config(str(path))
+    return load_config(str(path), now=now)
 
 
 def logos(config):
@@ -84,7 +87,28 @@ def test_other_overlays_are_left_alone():
     assert with_new_logo(other_image) is other_image
 
 
-@pytest.mark.parametrize("bad", ["false", "yes please", 1, None])
-def test_the_switch_must_be_a_boolean(tmp_path, bad):
+@pytest.mark.parametrize("bad", ["false", "yes please", "2027-13-04", 1, None])
+def test_the_switch_rejects_anything_else(tmp_path, bad):
     with pytest.raises(ValueError, match="new_logo"):
         config_with(tmp_path, bad)
+
+
+@pytest.mark.parametrize("hour, minute, expected", [(7, 59, False), (8, 0, True)])
+@pytest.mark.parametrize(
+    "scheduled", [datetime(2027, 1, 4, 8), "2027-01-04 08:00", "2027-01-04T15:00Z"]
+)
+def test_a_scheduled_switch_happens_at_its_mountain_time(
+    tmp_path, scheduled, hour, minute, expected
+):
+    now = datetime(2027, 1, 4, hour, minute, tzinfo=MOUNTAIN_TIME)
+    config = config_with(tmp_path, scheduled, now)
+    cams = [*config.webcams, *config.allsky_videos]
+    assert {cam.new_logo for cam in cams} == {expected}
+
+
+def test_a_date_alone_switches_at_midnight(tmp_path):
+    scheduled = datetime(2027, 1, 4).date()
+    before = datetime(2027, 1, 3, 23, 59, tzinfo=MOUNTAIN_TIME)
+    after = datetime(2027, 1, 4, tzinfo=MOUNTAIN_TIME)
+    assert not config_with(tmp_path, scheduled, before).webcams[0].new_logo
+    assert config_with(tmp_path, scheduled, after).webcams[0].new_logo
