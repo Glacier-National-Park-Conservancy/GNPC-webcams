@@ -17,10 +17,24 @@ from dotenv import load_dotenv
 
 from logging_config import install_status_notes, setup_logging
 from paths import resolve_path
+from single_instance import AlreadyRunning, SingleInstance
 
 load_dotenv(resolve_path("environment.env"))
 setup_logging()
 logger = logging.getLogger(__name__)
+
+# A run takes the lock before it loads the rest of the code and webcams.yaml, and
+# keeps it until the process exits. scripts/deploy.sh holds the same lock while it
+# replaces those files, so a run can't mix the old ones with the new. Importing
+# this module takes no lock: the deploy's smoke test does that while holding it.
+run_lock = SingleInstance()
+if __name__ == "__main__":
+    try:
+        run_lock.__enter__()
+    except AlreadyRunning as e:
+        # Not an error: the next cron tick will cover this cycle.
+        logger.info(f"Skipping run: {e}")
+        sys.exit(0)
 
 from config import (
     apply_status_overrides,
@@ -28,7 +42,6 @@ from config import (
     create_webcam_from_config,
     load_config,
 )
-from single_instance import AlreadyRunning, SingleInstance
 from Webcam import MOUNTAIN_TIME, Webcam
 
 # Load configuration from YAML, then the blackout and status-note changes made
@@ -113,21 +126,15 @@ def main():
 
 if __name__ == "__main__":
     try:
-        with SingleInstance():
-            try:
-                for i in range(2):
-                    if i:
-                        # Idle between rounds without holding FTP sessions. The
-                        # server allows only a few connections per IP, so a
-                        # process that sits on its connections while sleeping
-                        # starves anything else using them.
-                        Webcam._close_connections()
-                        sleep(ROUND_INTERVAL)
-                        refresh_status()
-                    main()
-            finally:
+        for i in range(2):
+            if i:
+                # Idle between rounds without holding FTP sessions. The
+                # server allows only a few connections per IP, so a
+                # process that sits on its connections while sleeping
+                # starves anything else using them.
                 Webcam._close_connections()
-    except AlreadyRunning as e:
-        # Not an error: the previous run is still working and the next cron tick
-        # will cover this cycle. Stays off stderr so cron doesn't email it.
-        logger.info(f"Skipping run: {e}")
+                sleep(ROUND_INTERVAL)
+                refresh_status()
+            main()
+    finally:
+        Webcam._close_connections()
