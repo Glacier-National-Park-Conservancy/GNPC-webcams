@@ -94,6 +94,7 @@ uv run pytest
 - A push to `main` deploys to the Pi automatically; nobody should be SSHing in to `git pull`
 - `.github/workflows/ci.yml` runs ruff + pytest on a hosted runner, then `scripts/deploy.sh` on a self-hosted runner on the Pi. The deploy job requires a `push`/`workflow_dispatch` on `main`, which is what keeps fork pull requests off the Pi — the repo is public, so don't loosen that `if:` or add `pull_request_target`
 - The ruff pin in the workflow must track the one in `.pre-commit-config.yaml`, or CI and the hook will disagree
+- `main.py` takes `webcams.lock` before importing `config` and reading `webcams.yaml`, so a run can't load old code and new settings mid-deploy. Keep those imports below the lock, and keep `import main` lock-free: the deploy's smoke test imports it while holding the lock
 - `scripts/deploy.sh` takes `webcams.lock` before touching the checkout, fast-forwards (never resets) so untracked Pi state survives, removes an untracked file only when the target commit tracks a byte-identical copy (refusing otherwise), syncs deps only when the lockfile moved, and rolls back if `import main` fails
 
 ## Architecture Patterns
