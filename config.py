@@ -6,7 +6,7 @@ import json
 import logging
 import os
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date
+from datetime import date, datetime
 from typing import Dict, List, Optional, Tuple, Union
 
 import yaml
@@ -15,7 +15,7 @@ from AllskyVideo import AllskyVideo
 from HttpWebcam import HttpWebcam
 from Overlays import AirQuality, Logo
 from paths import resolve_path
-from Webcam import Webcam
+from Webcam import MOUNTAIN_TIME, Webcam
 
 logger = logging.getLogger(__name__)
 
@@ -217,8 +217,35 @@ def parse_overlay(overlay_data: dict) -> OverlayConfig:
     return config_class(**{k: v for k, v in overlay_data.items() if k != "type"})
 
 
-def load_config(config_file: str = "webcams.yaml") -> AppConfig:
-    """Load configuration from YAML file (relative paths resolve to the repo dir)."""
+def new_logo_active(value, now: datetime) -> bool:
+    """Whether the `new_logo` switch is on at `now`.
+
+    It is true, false, or the Mountain Time date and time to switch at (a date
+    alone means midnight). YAML yields a datetime, a date or, without seconds,
+    a string.
+    """
+    if type(value) is bool:
+        return value
+    if isinstance(value, (date, str)):
+        try:
+            start = datetime.fromisoformat(str(value))
+        except ValueError:
+            pass
+        else:
+            if start.tzinfo is None:
+                start = start.replace(tzinfo=MOUNTAIN_TIME)
+            return now >= start
+    raise ValueError(f"new_logo must be true, false or a date and time, not {value!r}")
+
+
+def load_config(
+    config_file: str = "webcams.yaml", now: Optional[datetime] = None
+) -> AppConfig:
+    """Load configuration from YAML file (relative paths resolve to the repo dir).
+
+    `now` decides whether a scheduled logo switch has happened; it is injectable
+    for tests.
+    """
     config_file = resolve_path(config_file)
     logger.info(f"Loading configuration from {config_file}")
 
@@ -232,9 +259,9 @@ def load_config(config_file: str = "webcams.yaml") -> AppConfig:
         logger.error(f"Error parsing YAML configuration: {e}")
         raise
 
-    new_logo = data.get("new_logo", False)
-    if type(new_logo) is not bool:
-        raise ValueError(f"new_logo must be true or false, not {new_logo!r}")
+    new_logo = new_logo_active(
+        data.get("new_logo", False), now or datetime.now(MOUNTAIN_TIME)
+    )
 
     # Parse webcams
     webcams = []
